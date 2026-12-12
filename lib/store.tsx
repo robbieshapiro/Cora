@@ -125,6 +125,8 @@ export function CoraProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  // Open mode: no sign-in required. Data loads as the anon role once we know whether a session exists.
+  const [authChecked, setAuthChecked] = useState(false);
   const [baby, setBaby] = useState<Baby | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [events, setEvents] = useState<CoraEvent[]>([]);
@@ -164,21 +166,20 @@ export function CoraProvider({ children }: { children: ReactNode }) {
     }
     db.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      if (!data.session) setStatus("signedOut");
+      setAuthChecked(true);
     });
     const { data: sub } = db.auth.onAuthStateChange((_evt, s) => {
       setSession(s);
-      if (!s) setStatus("signedOut");
     });
     return () => sub.subscription.unsubscribe();
   }, []);
 
   // ---- load --------------------------------------------------------------
   const load = useCallback(async () => {
-    if (!session || demo.current) return;
+    if (!authChecked || demo.current) return;
     const db = supabase();
     try {
-      await db.rpc("claim_invites");
+      if (session) await db.rpc("claim_invites").then(() => {}, () => {});
       const { data: babies, error: be } = await db.from("babies").select("*").order("created_at").limit(1);
       if (be) throw be;
       const b = babies?.[0] as Baby | undefined;
@@ -212,11 +213,11 @@ export function CoraProvider({ children }: { children: ReactNode }) {
       setStatus((prev) => (prev === "ready" ? prev : "error"));
       setError((e as Error).message ?? "Couldn't load");
     }
-  }, [session]);
+  }, [session, authChecked]);
 
   useEffect(() => {
-    if (session) void load();
-  }, [session, load]);
+    void load();
+  }, [load]);
 
   // ---- realtime ----------------------------------------------------------
   useEffect(() => {
@@ -568,8 +569,6 @@ export function CoraProvider({ children }: { children: ReactNode }) {
       return;
     }
     await supabase().auth.signOut();
-    setBaby(null);
-    setStatus("signedOut");
   }, []);
 
   const value = useMemo<Store>(

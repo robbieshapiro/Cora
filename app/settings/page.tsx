@@ -18,12 +18,10 @@ export default function SettingsPage() {
 }
 
 function SettingsScreen() {
-  const { settings, weights, updateSettings, addWeight, invite, signOut, session, device, baby } = useCora();
+  const { settings, weights, updateSettings, addWeight, signOut, session, device, baby } = useCora();
   const [lb, setLb] = useState("");
   const [oz, setOz] = useState("");
   const [wDate, setWDate] = useState(toLocalDateInput(new Date()));
-  const [email, setEmail] = useState("");
-  const [inviteMsg, setInviteMsg] = useState<string | null>(null);
   const [deviceName, setDeviceName] = useState(device);
   if (!settings || !baby) return null;
   const u = settings.units;
@@ -150,26 +148,7 @@ function SettingsScreen() {
         </Link>
       </Group>
 
-      <Group title="Household" footer="They'll get access the next time they sign in with that email.">
-        <div className="flex gap-2 px-4 py-3">
-          <input type="email" placeholder="Invite by email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 flex-1 rounded-xl bg-card-2 px-3 text-[17px] outline-none" />
-          <Button
-            className="h-11 px-4"
-            disabled={!email.includes("@")}
-            onClick={async () => {
-              try {
-                await invite(email);
-                setInviteMsg(`Invited ${email}`);
-                setEmail("");
-              } catch (e) {
-                setInviteMsg((e as Error).message);
-              }
-            }}
-          >
-            Invite
-          </Button>
-        </div>
-        {inviteMsg && <div className="px-4 pb-3 text-sm text-muted">{inviteMsg}</div>}
+      <Group title="This device" footer="No sign-in needed. Anyone with the app link can view and log.">
         <Row label="This device" sub="Shown on entries logged here">
           <input
             value={deviceName}
@@ -178,11 +157,13 @@ function SettingsScreen() {
             className="h-10 w-36 rounded-xl bg-card-2 px-3 text-right text-[15px] outline-none"
           />
         </Row>
-        <Row label="Signed in" sub={session?.user.email}>
-          <button type="button" className="text-[15px] font-medium text-red" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </Row>
+        {session && (
+          <Row label="Signed in" sub={session.user.email}>
+            <button type="button" className="text-[15px] font-medium text-red" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </Row>
+        )}
       </Group>
 
       <p className="px-4 text-center text-[13px] text-muted">

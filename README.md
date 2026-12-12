@@ -54,7 +54,11 @@ npm run lint       # typecheck
 2. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` under Settings, then Environment Variables, for Production and Preview.
 3. Deploy, then put the production URL into Supabase's Site URL and Redirect URLs (step 1.5).
 
-## 5. First sign-in and household
+## Open mode (current setup)
+
+Sign-in is turned off. `supabase/migrations/20261212020000_open_mode.sql` creates the one household and Cora's record, and lets anyone with the app link read and write without logging in. To bring back per-household sign-in later, drop the `*_open` policies; the magic-link flow below still works.
+
+## 5. First sign-in and household (only if sign-in is turned back on)
 
 1. Open the site, enter your email, and type the 6-digit code.
 2. With no household yet, you'll see **Set up your household**, prefilled with Cora and Dec 6, 2026. Tap Create.
