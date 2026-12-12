@@ -13,7 +13,7 @@ import {
   planDeduction,
   thaw,
   thawCandidates,
-  useFirst,
+  expiringSoon,
   willExpireBeforeUse,
 } from "@/lib/stash";
 import type { MilkBatch } from "@/lib/types";
@@ -221,7 +221,7 @@ describe("use first", () => {
   it("lists non-frozen milk expiring within 24h", () => {
     const soon = batch({ id: "soon", pumped_at: hoursAgo(80) });
     const later = batch({ id: "later", pumped_at: hoursAgo(10) });
-    expect(useFirst([soon, later], NOW).map((x) => x.id)).toEqual(["soon"]);
+    expect(expiringSoon([soon, later], NOW).map((x) => x.id)).toEqual(["soon"]);
   });
 });
 

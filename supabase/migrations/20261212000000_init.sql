@@ -91,7 +91,8 @@ create table public.events (
 );
 create index events_baby_start on public.events (baby_id, start_at desc);
 create index events_baby_type_start on public.events (baby_id, type, start_at desc);
-create unique index events_import_key on public.events (baby_id, import_key) where import_key is not null;
+-- NULLs are distinct, so app-logged rows (no import_key) never collide.
+alter table public.events add constraint events_import_key unique (baby_id, import_key);
 
 -- ---------------------------------------------------------------------------
 -- Milk stash

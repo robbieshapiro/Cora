@@ -225,7 +225,7 @@ export function daysOfSupply(batches: MilkBatch[], mlPerDay: number, now: Date):
 }
 
 /** Non-frozen milk expiring within `hours`, soonest first ("Use first"). */
-export function useFirst(batches: MilkBatch[], now: Date, hours = 24): MilkBatch[] {
+export function expiringSoon(batches: MilkBatch[], now: Date, hours = 24): MilkBatch[] {
   const limit = now.getTime() + hours * HOUR;
   return consumptionOrder(batches, now).filter((b) => t(b.expires_at) <= limit);
 }

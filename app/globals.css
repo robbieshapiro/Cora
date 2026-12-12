@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f6f4ef;
+  --card: #ffffff;
+  --card-2: #f1efe9;
+  --ink: #1d2320;
+  --muted: #6d746f;
+  --line: rgba(29, 35, 32, 0.08);
+  --accent: #6f9274;
+  --accent-strong: #5a7d60;
+  --accent-soft: #e4ece3;
+  --accent-ink: #ffffff;
+  --amber: #d39a2f;
+  --amber-soft: #f8ecd3;
+  --red: #cc5544;
+  --red-soft: #f8e0da;
+  --green: #5f9a67;
+  --shadow: 0 1px 2px rgba(30, 35, 32, 0.04), 0 8px 24px rgba(30, 35, 32, 0.06);
+}
+
+.dark {
+  --bg: #0f1211;
+  --card: #1a1e1c;
+  --card-2: #222724;
+  --ink: #eef1ee;
+  --muted: #98a19b;
+  --line: rgba(255, 255, 255, 0.08);
+  --accent: #86ab8b;
+  --accent-strong: #9cc0a1;
+  --accent-soft: #253229;
+  --accent-ink: #0f1211;
+  --amber: #e2ac4a;
+  --amber-soft: #3a2f1a;
+  --red: #e06b5a;
+  --red-soft: #3c211d;
+  --green: #7dbb86;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-red: var(--red);
+  --color-red-soft: var(--red-soft);
+  --color-green: var(--green);
+  --color-night: #050403;
+  --color-ember: #b9772f;
+  --color-ember-dim: #6e4a22;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  --shadow-card: var(--shadow);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+  height: 100%;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+
+.pressable {
+  transition: transform 120ms ease, filter 120ms ease, background-color 200ms ease;
+}
+.pressable:active {
+  transform: scale(0.97);
+  filter: brightness(0.96);
+}
+
+.fade-in {
+  animation: fade-in 240ms ease both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+}
+.pl-safe {
+  padding-left: env(safe-area-inset-left);
+}
+.pr-safe {
+  padding-right: env(safe-area-inset-right);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

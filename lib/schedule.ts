@@ -130,7 +130,7 @@ export interface AmountSuggestion {
   fromMl: number;
   toMl: number;
   reason: string;
-  /** Identifies this suggestion so a dismissal can stick until new data arrives. */
+  /** Identifies the data this suggestion came from. */
   key: string;
 }
 
