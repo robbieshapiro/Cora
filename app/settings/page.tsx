@@ -66,8 +66,8 @@ function SettingsScreen() {
                 onMinus={() => set({ daily_target_ml: r2(Math.max(step, settings.daily_target_ml! - step * 2)) })}
                 onPlus={() => set({ daily_target_ml: r2(settings.daily_target_ml! + step * 2) })}
               />
-              <button type="button" className="text-sm text-muted" onClick={() => set({ daily_target_ml: null })}>
-                Off
+              <button type="button" className="pressable rounded-xl bg-card-2 px-3 py-1.5 text-sm font-semibold text-muted" onClick={() => set({ daily_target_ml: null })}>
+                Turn off
               </button>
             </>
           ) : (
@@ -76,7 +76,7 @@ function SettingsScreen() {
               className="pressable rounded-xl bg-accent-soft px-3 py-1.5 text-sm font-semibold text-accent-strong"
               onClick={() => set({ daily_target_ml: r2(settings.target_amount_ml * feedsPerDay(settings)) })}
             >
-              Set
+              Set a target
             </button>
           )}
         </Row>
@@ -159,7 +159,7 @@ function SettingsScreen() {
         </Row>
         {session && (
           <Row label="Signed in" sub={session.user.email}>
-            <button type="button" className="text-[15px] font-medium text-red" onClick={() => void signOut()}>
+            <button type="button" className="pressable rounded-xl bg-red-soft px-4 py-2 text-[15px] font-semibold text-red" onClick={() => void signOut()}>
               Sign out
             </button>
           </Row>

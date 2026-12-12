@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { enqueue, flush, onQueueChange, type Op, type Table } from "./sync";
-import { num, numOrNull, type Baby, type CoraEvent, type MilkBatch, type Settings, type Weight } from "./types";
+import { num, numOrNull, type Baby, type CoraEvent, type MilkBatch, type MilkConsumption, type Settings, type Weight } from "./types";
 import {
   applyAllocations,
   computeExpiresAt,
@@ -54,7 +54,7 @@ interface Store {
   createHousehold: (babyName: string, birthDate: string) => Promise<void>;
   logFeed: (f: FeedInput) => void;
   logPump: (p: { amountMl: number; location: "fridge" | "freezer"; pumpedAt: Date }) => void;
-  logDiaper: (d: { wet: boolean; dirty: boolean; color?: string; consistency?: string }) => void;
+  logDiaper: (d: { wet: boolean; dirty: boolean; color?: string; consistency?: string; at?: Date }) => void;
   moveToFreezer: (batchId: string) => void;
   thawBatch: (batchId: string) => void;
   discardBatch: (batchId: string) => void;
@@ -62,6 +62,11 @@ interface Store {
   updateSettings: (patch: Partial<Settings>) => void;
   addWeight: (weightOz: number, date: string) => void;
   invite: (email: string) => Promise<void>;
+  consumptions: MilkConsumption[];
+  updateFeed: (id: string, f: Omit<FeedInput, "thawBatchId">) => void;
+  updateDiaper: (id: string, d: { wet: boolean; dirty: boolean; color?: string | null; consistency?: string | null; startAt: Date }) => void;
+  updatePump: (id: string, p: { amountMl: number; startAt: Date }) => void;
+  deleteEvent: (id: string) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -88,6 +93,9 @@ function normSettings(r: Record<string, unknown>): Settings {
     daily_target_ml: numOrNull(s.daily_target_ml),
     fridge_days: num(s.fridge_days),
   };
+}
+function normConsumption(r: Record<string, unknown>): MilkConsumption {
+  return { ...(r as unknown as MilkConsumption), amount_ml: num(r.amount_ml) };
 }
 function normWeight(r: Record<string, unknown>): Weight {
   return { ...(r as unknown as Weight), weight_oz: num(r.weight_oz) };
@@ -132,6 +140,10 @@ export function CoraProvider({ children }: { children: ReactNode }) {
   const [events, setEvents] = useState<CoraEvent[]>([]);
   const [batches, setBatches] = useState<MilkBatch[]>([]);
   const [weights, setWeights] = useState<Weight[]>([]);
+  const [consumptions, setConsumptions] = useState<MilkConsumption[]>([]);
+  const consumptionsRef = useRef(consumptions);
+  consumptionsRef.current = consumptions;
+  const eventsRef = useRef<CoraEvent[]>([]);
   const [pending, setPending] = useState(0);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
@@ -141,6 +153,7 @@ export function CoraProvider({ children }: { children: ReactNode }) {
   const demo = useRef(false);
   const batchesRef = useRef(batches);
   batchesRef.current = batches;
+  eventsRef.current = events;
 
   // ---- auth --------------------------------------------------------------
   useEffect(() => {
@@ -190,7 +203,7 @@ export function CoraProvider({ children }: { children: ReactNode }) {
       setBaby(b);
       const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
       const recentCutoff = new Date(Date.now() - 2 * 86_400_000).toISOString();
-      const [s, ev, mb, w] = await Promise.all([
+      const [s, ev, mb, w, mc] = await Promise.all([
         db.from("settings").select("*").eq("baby_id", b.id).single(),
         db.from("events").select("*").eq("baby_id", b.id).gte("start_at", since).order("start_at"),
         db
@@ -199,8 +212,10 @@ export function CoraProvider({ children }: { children: ReactNode }) {
           .eq("baby_id", b.id)
           .or(`status.in.(available,expired),updated_at.gte.${recentCutoff}`),
         db.from("weights").select("*").eq("baby_id", b.id).order("date"),
+        db.from("milk_consumption").select("*").eq("baby_id", b.id).gte("created_at", since),
       ]);
-      for (const r of [s, ev, mb, w]) if (r.error) throw r.error;
+      for (const r of [s, ev, mb, w, mc]) if (r.error) throw r.error;
+      setConsumptions((mc.data ?? []).map(normConsumption));
       setSettings(normSettings(s.data!));
       setEvents((ev.data ?? []).map(normEvent));
       setBatches((mb.data ?? []).map(normBatch));
@@ -229,11 +244,13 @@ export function CoraProvider({ children }: { children: ReactNode }) {
       milk_batches: (r) => setBatches((l) => upsertById(l, normBatch(r))),
       weights: (r) => setWeights((l) => upsertById(l, normWeight(r)).sort((a, b) => a.date.localeCompare(b.date))),
       settings: (r) => setSettings(normSettings(r)),
+      milk_consumption: (r) => setConsumptions((l) => upsertById(l, normConsumption(r))),
     };
     const removers: Record<string, (id: string) => void> = {
       events: (id) => setEvents((l) => l.filter((x) => x.id !== id)),
       milk_batches: (id) => setBatches((l) => l.filter((x) => x.id !== id)),
       weights: (id) => setWeights((l) => l.filter((x) => x.id !== id)),
+      milk_consumption: (id) => setConsumptions((l) => l.filter((x) => x.id !== id)),
     };
     let ch = db.channel(`cora-${baby.id}`);
     for (const table of Object.keys(handlers)) {
@@ -298,12 +315,27 @@ export function CoraProvider({ children }: { children: ReactNode }) {
         if (t === "events") setEvents((l) => upsertById(l, normEvent(op.row)).sort((a, b) => a.start_at.localeCompare(b.start_at)));
         if (t === "milk_batches") setBatches((l) => upsertById(l, normBatch(op.row)));
         if (t === "weights") setWeights((l) => upsertById(l, normWeight(op.row)).sort((a, b) => a.date.localeCompare(b.date)));
+        if (t === "milk_consumption") {
+          const c = normConsumption(op.row);
+          if (!consumptionsRef.current.some((x) => x.id === c.id)) {
+            setBatches((l) => applyAllocations(l, [{ batchId: c.batch_id, amountMl: c.amount_ml }]));
+          }
+          consumptionsRef.current = upsertById(consumptionsRef.current, c);
+          setConsumptions(consumptionsRef.current);
+        }
       } else if (op.kind === "update") {
+        if (t === "events") setEvents((l) => l.map((e) => (e.id === op.id ? normEvent({ ...e, ...op.patch }) : e)).sort((a, b) => a.start_at.localeCompare(b.start_at)));
         if (t === "milk_batches") setBatches((l) => l.map((b) => (b.id === op.id ? { ...b, ...(op.patch as Partial<MilkBatch>) } : b)));
         if (t === "settings") setSettings((s) => (s ? { ...s, ...(op.patch as Partial<Settings>) } : s));
       } else {
         if (t === "events") setEvents((l) => l.filter((x) => x.id !== op.id));
         if (t === "milk_batches") setBatches((l) => l.filter((x) => x.id !== op.id));
+        if (t === "milk_consumption") {
+          const c = consumptionsRef.current.find((x) => x.id === op.id);
+          if (c) setBatches((l) => applyAllocations(l, [{ batchId: c.batch_id, amountMl: c.amount_ml }], -1));
+          consumptionsRef.current = consumptionsRef.current.filter((x) => x.id !== op.id);
+          setConsumptions(consumptionsRef.current);
+        }
       }
     }
   }, []);
@@ -381,14 +413,111 @@ export function CoraProvider({ children }: { children: ReactNode }) {
       undoOps.push({ kind: "delete", table: "events", id: eventId });
 
       commit(ops);
-      if (allocations.length) setBatches((l) => applyAllocations(l, allocations));
-
-      showToast(`Fed ${formatVolume(f.amountMl, units)}`, () => {
-        commit(undoOps);
-        if (allocations.length) setBatches((l) => applyAllocations(l, allocations, -1));
-      });
+      showToast(`Feed logged · ${formatVolume(f.amountMl, units)} at ${f.startAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`, () => commit(undoOps));
     },
     [baby, settings, baseEvent, commit, showToast, units],
+  );
+
+  /** Edit a feed. Its stash deductions are released and re-planned for the new amount/type. */
+  const updateFeed = useCallback(
+    (id: string, f: Omit<FeedInput, "thawBatchId">) => {
+      if (!baby) return;
+      const old = consumptionsRef.current.filter((c) => c.feed_event_id === id);
+      const restored = applyAllocations(
+        batchesRef.current,
+        old.map((c) => ({ batchId: c.batch_id, amountMl: c.amount_ml })),
+        -1,
+      );
+      const ops: Op[] = old.map((c) => ({ kind: "delete" as const, table: "milk_consumption" as const, id: c.id }));
+      ops.push({
+        kind: "update",
+        table: "events",
+        id,
+        patch: {
+          start_at: f.startAt.toISOString(),
+          amount_ml: round2(f.amountMl),
+          feed_source: f.source,
+          details: f.source === "mixed" ? { breast_milk_ml: round2(f.breastMilkMl) } : {},
+        },
+      });
+      // Feeds with no stash link (imported, or logged before the stash existed)
+      // only take the increase in breast milk from the stash, never the whole amount.
+      const prev = eventsRef.current.find((e) => e.id === id);
+      const prevBm = prev?.feed_source === "breast" ? Infinity : prev?.feed_source === "breast_milk" ? Number(prev.amount_ml ?? 0) : prev?.feed_source === "mixed" ? Number(prev.details?.breast_milk_ml ?? 0) : 0;
+      const deduct = old.length ? f.breastMilkMl : Math.max(0, f.breastMilkMl - prevBm);
+      if (deduct > 0.5) {
+        for (const a of planDeduction(restored, deduct, new Date()).allocations) {
+          ops.push({
+            kind: "upsert",
+            table: "milk_consumption",
+            row: { id: crypto.randomUUID(), baby_id: baby.id, feed_event_id: id, batch_id: a.batchId, amount_ml: a.amountMl },
+          });
+        }
+      }
+      commit(ops);
+      showToast("Feed updated");
+    },
+    [baby, commit, showToast],
+  );
+
+  const updateDiaper = useCallback(
+    (id: string, d: { wet: boolean; dirty: boolean; color?: string | null; consistency?: string | null; startAt: Date }) => {
+      const prev = eventsRef.current.find((e) => e.id === id);
+      const details: Record<string, unknown> = { ...(prev?.details ?? {}), wet: d.wet, dirty: d.dirty };
+      if (d.dirty && d.color) details.color = d.color;
+      else delete details.color;
+      if (d.dirty && d.consistency) details.consistency = d.consistency;
+      else delete details.consistency;
+      commit([{ kind: "update", table: "events", id, patch: { start_at: d.startAt.toISOString(), details } }]);
+      showToast("Diaper updated");
+    },
+    [commit, showToast],
+  );
+
+  const updatePump = useCallback(
+    (id: string, p: { amountMl: number; startAt: Date }) => {
+      const ops: Op[] = [{ kind: "update", table: "events", id, patch: { start_at: p.startAt.toISOString(), amount_ml: round2(p.amountMl) } }];
+      const b = batchesRef.current.find((x) => x.pump_event_id === id);
+      if (b) {
+        const used = b.volume_ml - b.remaining_ml;
+        const pumped_at = p.startAt.toISOString();
+        const patch: Record<string, unknown> = {
+          volume_ml: round2(Math.max(p.amountMl, used, 0.01)),
+          remaining_ml: round2(Math.max(0, p.amountMl - used)),
+          pumped_at,
+        };
+        if (b.location !== "thawed") patch.expires_at = computeExpiresAt({ location: b.location, pumped_at, thawed_at: b.thawed_at }, settings ?? undefined);
+        ops.push({ kind: "update", table: "milk_batches", id: b.id, patch });
+      }
+      commit(ops);
+      showToast("Pump updated");
+    },
+    [commit, showToast, settings],
+  );
+
+  const deleteEvent = useCallback(
+    (id: string) => {
+      const e = eventsRef.current.find((x) => x.id === id);
+      if (!e) return;
+      const ops: Op[] = [];
+      const undo: Op[] = [];
+      const cons = consumptionsRef.current.filter((c) => c.feed_event_id === id);
+      for (const c of cons) ops.push({ kind: "delete", table: "milk_consumption", id: c.id });
+      const batch = e.type === "pump" ? batchesRef.current.find((b) => b.pump_event_id === id) : undefined;
+      // Only remove a pump's batch if none of it has been drunk yet.
+      const dropBatch = batch && batch.remaining_ml >= batch.volume_ml - 0.01;
+      if (dropBatch) ops.push({ kind: "delete", table: "milk_batches", id: batch!.id });
+      ops.push({ kind: "delete", table: "events", id });
+
+      undo.push({ kind: "upsert", table: "events", row: { ...e } as unknown as Record<string, unknown> });
+      if (dropBatch) undo.push({ kind: "upsert", table: "milk_batches", row: { ...batch! } as unknown as Record<string, unknown> });
+      for (const c of cons) undo.push({ kind: "upsert", table: "milk_consumption", row: { ...c } as unknown as Record<string, unknown> });
+
+      commit(ops);
+      const label = e.type === "feed" ? "Feed" : e.type === "pump" ? "Pump" : e.type === "diaper" ? "Diaper" : "Entry";
+      showToast(`${label} deleted`, () => commit(undo));
+    },
+    [commit, showToast],
   );
 
   const logPump = useCallback(
@@ -425,14 +554,14 @@ export function CoraProvider({ children }: { children: ReactNode }) {
   );
 
   const logDiaper = useCallback(
-    (d: { wet: boolean; dirty: boolean; color?: string; consistency?: string }) => {
+    (d: { wet: boolean; dirty: boolean; color?: string; consistency?: string; at?: Date }) => {
       if (!baby) return;
       const id = crypto.randomUUID();
       const details: Record<string, unknown> = { wet: d.wet, dirty: d.dirty };
       if (d.color) details.color = d.color;
       if (d.consistency) details.consistency = d.consistency;
       commit([
-        { kind: "upsert", table: "events", row: { ...baseEvent(), id, type: "diaper", start_at: new Date().toISOString(), amount_ml: null, feed_source: null, details } },
+        { kind: "upsert", table: "events", row: { ...baseEvent(), id, type: "diaper", start_at: (d.at ?? new Date()).toISOString(), amount_ml: null, feed_source: null, details } },
       ]);
       const label = d.wet && d.dirty ? "Wet + dirty" : d.dirty ? "Dirty" : "Wet";
       showToast(`${label} diaper`, () => commit([{ kind: "delete", table: "events", id }]));
@@ -602,8 +731,13 @@ export function CoraProvider({ children }: { children: ReactNode }) {
       updateSettings,
       addWeight,
       invite,
+      consumptions,
+      updateFeed,
+      updateDiaper,
+      updatePump,
+      deleteEvent,
     }),
-    [status, error, session, baby, settings, events, batches, weights, sync, pending, toast, device, load, signOut, createHousehold, logFeed, logPump, logDiaper, moveToFreezer, thawBatch, discardBatch, addStartingStash, updateSettings, addWeight, invite],
+    [status, error, session, baby, settings, events, batches, weights, sync, pending, toast, device, load, signOut, createHousehold, logFeed, logPump, logDiaper, moveToFreezer, thawBatch, discardBatch, addStartingStash, updateSettings, addWeight, invite, consumptions, updateFeed, updateDiaper, updatePump, deleteEvent],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -1,15 +1,12 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCora } from "@/lib/store";
-import { useLongPress } from "@/lib/hooks";
 import { formatAge, formatClock } from "@/lib/time";
-import { SyncDot, cx } from "./ui";
+import { ClockIcon } from "./ClockView";
+import { NavButtons } from "./TabBar";
+import { SyncDot } from "./ui";
 
-export function TopBar({ now, variant }: { now: Date; variant: "ipad" | "phone" }) {
+export function TopBar({ now, variant, onClock }: { now: Date; variant: "ipad" | "phone"; onClock?: () => void }) {
   const { baby, sync, pending } = useCora();
-  const router = useRouter();
-  const press = useLongPress(() => router.push("/settings"));
   const clock = formatClock(now);
   if (!baby) return null;
 
@@ -23,32 +20,33 @@ export function TopBar({ now, variant }: { now: Date; variant: "ipad" | "phone" 
         <div className="flex items-center gap-3">
           <SyncDot state={sync} />
           {pending > 0 && <span className="text-xs text-muted">{pending} queued</span>}
-          <Link
-            href="/settings"
-            aria-label="Settings"
-            className="pressable flex h-10 w-10 items-center justify-center rounded-full bg-card shadow-card"
-          >
-            <GearIcon />
-          </Link>
         </div>
       </header>
     );
   }
 
   return (
-    <header className="flex items-center justify-between px-2">
-      <div {...press} className="cursor-default select-none">
+    <header className="flex items-center gap-4 px-1 pt-3">
+      <div className="min-w-0">
         <span className="text-3xl font-bold tracking-tight">{baby.name}</span>
         <span className="ml-3 text-xl text-muted">{formatAge(baby.birth_date, now)}</span>
       </div>
-      <div className="tabular text-3xl font-semibold tracking-tight">
+      <div className="tabular ml-2 text-3xl font-semibold tracking-tight">
         {clock.time} <span className="text-xl text-muted">{clock.ampm}</span>
       </div>
-      <div className={cx("flex w-40 items-center justify-end gap-2 text-sm text-muted")}>
+      <div className="ml-auto flex items-center gap-2 text-sm text-muted">
         {pending > 0 && <span>{pending} queued</span>}
         {sync === "offline" && <span>Offline</span>}
         <SyncDot state={sync} />
       </div>
+      <NavButtons />
+      <button
+        type="button"
+        onClick={onClock}
+        className="pressable flex h-12 items-center gap-2 rounded-full bg-ink px-5 text-[16px] font-semibold text-bg shadow-card"
+      >
+        <ClockIcon /> Clock view
+      </button>
     </header>
   );
 }

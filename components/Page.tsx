@@ -1,23 +1,43 @@
 "use client";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useMediaQuery } from "@/lib/hooks";
+import { TabBar } from "./TabBar";
 import { UndoToast } from "./UndoToast";
+import { cx } from "./ui";
 
-/** Simple pushed-screen chrome for Settings / Stash. */
-export function Page({ title, children, back = "/" }: { title: string; children: ReactNode; back?: string }) {
+/**
+ * Screen chrome for History / Stash / Settings. Top-level screens get the tab
+ * bar on phones and a "Dashboard" button on the iPad. Sub-screens pass `back`.
+ */
+export function Page({ title, children, back, backLabel = "Back", action }: { title: string; children: ReactNode; back?: string; backLabel?: string; action?: ReactNode }) {
+  const wide = useMediaQuery("(min-width: 900px) and (orientation: landscape)");
+  const tabs = !back && wide === false;
+  const href = back ?? "/";
+  const label = back ? backLabel : "Dashboard";
   return (
-    <div className="min-h-dvh pt-safe pb-safe pl-safe pr-safe">
-      <div className="mx-auto max-w-2xl px-4 pb-16">
-        <header className="sticky top-0 z-10 -mx-4 flex items-center justify-between bg-bg/85 px-4 py-3 backdrop-blur-xl">
-          <Link href={back} className="pressable -ml-2 rounded-xl px-2 py-1 text-[17px] font-medium text-accent-strong">
-            ‹ Back
-          </Link>
-          <h1 className="text-[17px] font-semibold">{title}</h1>
-          <span className="w-14" />
-        </header>
-        <div className="space-y-6 pt-2">{children}</div>
+    <div className={cx("flex flex-col pt-safe pl-safe pr-safe", tabs ? "h-dvh" : "min-h-dvh pb-safe")}>
+      <div className={cx(tabs && "flex-1 overflow-y-auto overscroll-contain")}>
+        <div className="mx-auto max-w-2xl px-4 pb-16">
+          <header className="sticky top-0 z-10 -mx-4 grid grid-cols-[1fr_auto_1fr] items-center bg-bg/85 px-4 py-3 backdrop-blur-xl">
+            <div>
+              {!tabs && (
+                <Link
+                  href={href}
+                  className="pressable inline-flex h-10 items-center rounded-full bg-card px-4 text-[16px] font-semibold text-accent-strong shadow-card"
+                >
+                  ‹ {label}
+                </Link>
+              )}
+            </div>
+            <h1 className="text-[17px] font-semibold">{title}</h1>
+            <div className="flex justify-end">{action}</div>
+          </header>
+          <div className="space-y-6 pt-2">{children}</div>
+        </div>
       </div>
-      <UndoToast className="bottom-8" />
+      {tabs && <TabBar />}
+      <UndoToast className={tabs ? "bottom-[calc(env(safe-area-inset-bottom)+72px)]" : "bottom-8"} />
     </div>
   );
 }

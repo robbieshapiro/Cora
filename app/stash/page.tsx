@@ -145,11 +145,11 @@ function BatchRow({ b, u, now, atRisk, pastBest }: { b: MilkBatch; u: Units; now
         {!expired && b.location === "freezer" && <ActionBtn onClick={() => thawBatch(b.id)}>Thaw</ActionBtn>}
         {confirm || expired ? (
           <ActionBtn danger onClick={() => discardBatch(b.id)}>
-            Discard
+            {expired ? "Discard" : "Tap to confirm"}
           </ActionBtn>
         ) : (
           <ActionBtn onClick={() => setConfirm(true)} muted>
-            ⋯
+            Discard
           </ActionBtn>
         )}
       </div>

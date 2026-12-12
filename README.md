@@ -101,8 +101,15 @@ It runs full screen with no browser chrome, follows system dark mode, and also g
    - Open Cora and triple-click the top (or Home) button, then tap Start.
    - Triple-click and enter the passcode to exit.
 5. Keep it plugged in. Turn off Low Power Mode, which disables the wake lock.
-6. Night mode runs from 9 PM to 7 AM by default (change it in Settings). The screen goes near-black with dim amber text and shows only the next feed and FED. Tap anywhere else to bring the full dashboard back for 30 seconds. The layout shifts a few pixels every 3 minutes to avoid burn-in.
-7. To open Settings on the iPad, **long-press "Cora"** in the top bar.
+6. The iPad has two views. **Clock view** is a huge next-feed time with Log feed, Wet and Dirty buttons. **Dashboard** adds today's feeds, diapers and the stash. A labeled button in the top corner switches between them. From 9 PM to 7 AM (change it in Settings) the iPad opens to Clock view in dim amber, and by day it opens to Dashboard; a manual switch holds until night starts or ends. The layout shifts a few pixels every 3 minutes to avoid burn-in.
+7. History, Stash and Settings are labeled buttons in the iPad top bar, and tabs at the bottom on the phone.
+
+### Logging
+
+- **Log feed now** saves one feed at the target amount with the type you used last, timestamped now. The button shows exactly what it will save. Undo is on the toast for 10 seconds.
+- **Change amount or time** (Adjust on the phone) opens the full form: amount, type, and when it started (Now, 10/20/30/45 min ago, or Pick time).
+- **Wet** and **Dirty** log instantly. **Details** adds color and consistency.
+- **History** lists the last 3 weeks by day. Tap any entry to fix its amount or time, or delete it. Fixing a feed adjusts the milk stash to match.
 
 ## 10. Invite Paige
 

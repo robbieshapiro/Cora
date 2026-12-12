@@ -2,10 +2,11 @@
 import { useRef, useState } from "react";
 import type { Dashboard } from "@/lib/derive";
 import { useCora } from "@/lib/store";
-import { useLongPress } from "@/lib/hooks";
 import type { Units } from "@/lib/units";
 import { NextFeedCard } from "./NextFeedCard";
 import { useSheets } from "./Sheets";
+import { AdjustFeedButton, DiaperButtons, FeedNowButton } from "./LogButtons";
+import { TabBar } from "./TabBar";
 import { DiaperTile, FeedsTile, StashTile, SuggestionBanner } from "./Tiles";
 import { TopBar } from "./TopBar";
 import { UndoToast } from "./UndoToast";
@@ -14,7 +15,7 @@ import { cx } from "./ui";
 const PULL_TRIGGER = 70;
 
 export function PhoneDashboard({ d, units, now }: { d: Dashboard; units: Units; now: Date }) {
-  const { refresh, logDiaper } = useCora();
+  const { refresh } = useCora();
   const { open } = useSheets();
   const scroller = useRef<HTMLDivElement>(null);
   const startY = useRef<number | null>(null);
@@ -67,62 +68,34 @@ export function PhoneDashboard({ d, units, now }: { d: Dashboard; units: Units; 
           <FeedsTile d={d} units={units} size="phone" />
           <DiaperTile d={d} size="phone" now={now} />
           <StashTile d={d} units={units} size="phone" now={now} />
-          <p className="pt-2 text-center text-xs text-muted">Hold Wet or Dirty below for color and consistency.</p>
         </div>
       </div>
-      <ActionBar
-        onFed={() => open("fed")}
-        onWet={() => logDiaper({ wet: true, dirty: false })}
-        onDirty={() => logDiaper({ wet: false, dirty: true })}
-        onDetails={() => open("diaper")}
-        onPump={() => open("pump")}
-      />
-      <UndoToast className="bottom-[calc(env(safe-area-inset-bottom)+104px)]" />
+      <QuickBar onPump={() => open("pump")} />
+      <TabBar />
+      <UndoToast className="bottom-[calc(env(safe-area-inset-bottom)+196px)]" />
     </div>
   );
 }
 
 
-function ActionBar({
-  onFed,
-  onWet,
-  onDirty,
-  onDetails,
-  onPump,
-}: {
-  onFed: () => void;
-  onWet: () => void;
-  onDirty: () => void;
-  onDetails: () => void;
-  onPump: () => void;
-}) {
-  const wet = useLongPress(onDetails, onWet);
-  const dirty = useLongPress(onDetails, onDirty);
-  const small = "pressable flex h-14 flex-1 flex-col items-center justify-center rounded-2xl bg-card-2 text-[13px] font-semibold";
+/** Always-visible log buttons above the tab bar. */
+function QuickBar({ onPump }: { onPump: () => void }) {
   return (
-    <nav className="border-t border-line bg-card/90 pb-safe pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-3 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-xl items-stretch gap-2">
-        <button type="button" onClick={onFed} className="pressable h-14 flex-[1.6] rounded-2xl bg-accent text-xl font-bold text-accent-ink">
-          FED
-        </button>
-        <button type="button" {...wet} className={small}>
-          <Drop color="#7fa7c9" />Wet
-        </button>
-        <button type="button" {...dirty} className={small}>
-          <Drop color="#a57c52" />Dirty
-        </button>
-        <button type="button" onClick={onPump} className={small}>
-          <span className="text-xl leading-none font-medium text-accent-strong">+</span>Pump
+    <div className="space-y-2 border-t border-line bg-card/90 px-3 pb-2 pt-3 backdrop-blur-xl pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]">
+      <div className="mx-auto flex max-w-xl gap-2">
+        <FeedNowButton size="md" className="flex-[2.2]" />
+        <AdjustFeedButton label="Adjust" className="h-[68px] flex-1 flex-col !gap-0.5 text-[14px]" />
+      </div>
+      <div className="mx-auto flex max-w-xl gap-2">
+        <DiaperButtons className="flex-[3]" btn="h-11 text-[15px]" />
+        <button
+          type="button"
+          onClick={onPump}
+          className="pressable flex h-11 flex-1 items-center justify-center gap-1 rounded-2xl bg-accent-soft text-[15px] font-semibold text-accent-strong"
+        >
+          + Pump
         </button>
       </div>
-    </nav>
-  );
-}
-
-function Drop({ color }: { color: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className="mb-0.5 h-5 w-5" aria-hidden>
-      <path d="M12 3.5c-3.2 4-6 7.4-6 10.6a6 6 0 0 0 12 0c0-3.2-2.8-6.6-6-10.6Z" fill={color} />
-    </svg>
+    </div>
   );
 }

@@ -39,7 +39,7 @@ function StartingStash() {
   const valid = rows.filter((r) => Number(r.amount) > 0 && r.date);
 
   return (
-    <Page title="Starting stash" back="/stash">
+    <Page title="Starting stash" back="/stash" backLabel="Stash">
       <p className="px-1 text-[15px] text-muted">
         Enter each bag or bottle already in the fridge or freezer. Huckleberry pump history isn&apos;t turned into stash, so this is the
         source of truth from today.

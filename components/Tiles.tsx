@@ -3,9 +3,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Dashboard } from "@/lib/derive";
 import { useCora } from "@/lib/store";
-import { useLongPress } from "@/lib/hooks";
 import { formatRelativeDay, formatTime, timeAgo } from "@/lib/time";
 import { formatVolume, type Units } from "@/lib/units";
+import { DiaperButtons } from "./LogButtons";
 import { useSheets } from "./Sheets";
 import { cx } from "./ui";
 
@@ -54,14 +54,10 @@ export function FeedsTile({ d, units, size }: { d: Dashboard; units: Units; size
 }
 
 export function DiaperTile({ d, size, now }: { d: Dashboard; size: "ipad" | "phone"; now: Date }) {
-  const { logDiaper } = useCora();
-  const { open } = useSheets();
-  const wet = useLongPress(() => open("diaper"), () => logDiaper({ wet: true, dirty: false }));
-  const dirty = useLongPress(() => open("diaper"), () => logDiaper({ wet: false, dirty: true }));
   const ipad = size === "ipad";
   return (
     <section className={cx("card", ipad ? "px-6 py-5" : "p-5")}>
-      <TileHeader right={ipad ? <span className="text-xs text-muted">hold for details</span> : null}>Diapers today</TileHeader>
+      <TileHeader>Diapers today</TileHeader>
       <div className="mt-2 flex items-baseline gap-5">
         <span className={cx("tabular font-semibold", ipad ? "text-4xl" : "text-3xl")}>
           {d.wet} <span className="text-base font-medium text-muted">wet</span>
@@ -73,16 +69,7 @@ export function DiaperTile({ d, size, now }: { d: Dashboard; size: "ipad" | "pho
       <div className="mt-1 text-[15px] text-muted">
         {d.lastDirty ? `Last dirty ${timeAgo(d.lastDirty.start_at, now)}` : "No dirty diapers logged"}
       </div>
-      {ipad && (
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <button {...wet} className="pressable h-16 rounded-2xl bg-accent-soft text-xl font-semibold text-accent-strong">
-            Wet
-          </button>
-          <button {...dirty} className="pressable h-16 rounded-2xl bg-accent-soft text-xl font-semibold text-accent-strong">
-            Dirty
-          </button>
-        </div>
-      )}
+      {ipad && <DiaperButtons className="mt-3" btn="h-12 text-lg" />}
     </section>
   );
 }
@@ -103,7 +90,7 @@ export function StashTile({ d, units, size, now }: { d: Dashboard; units: Units;
     <section className={cx("card", ipad ? "px-6 py-5" : "p-5")}>
       <div className="flex items-start gap-3">
       <Link href="/stash" className="block min-w-0 flex-1">
-        <TileHeader right={<span className="text-sm font-medium text-accent-strong">Details ›</span>}>Milk stash</TileHeader>
+        <TileHeader right={<span className="pressable rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">Open stash ›</span>}>Milk stash</TileHeader>
         <div className="mt-1 flex items-baseline gap-2">
           <span className={cx("tabular font-semibold tracking-tight", ipad ? "text-4xl" : "text-3xl", SUPPLY_TEXT[s.color])}>
             {days == null ? formatVolume(s.usableMl, units) : days.toFixed(1)}

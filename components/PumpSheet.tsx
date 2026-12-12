@@ -1,26 +1,36 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useCora } from "@/lib/store";
-import { ozToMl } from "@/lib/units";
+import type { CoraEvent } from "@/lib/types";
+import { mlToOz, ozToMl } from "@/lib/units";
 import { formatTime } from "@/lib/time";
-import { Button, Segmented, Sheet, cx } from "./ui";
+import { DateTimeField, TimePicker } from "./TimePicker";
+import { Button, Segmented, Sheet } from "./ui";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
 
-export function PumpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { settings, logPump } = useCora();
+export function PumpSheet({ open, onClose, edit }: { open: boolean; onClose: () => void; edit?: CoraEvent | null }) {
+  const { settings, logPump, updatePump, deleteEvent } = useCora();
   const units = settings?.units ?? "oz";
   const [entry, setEntry] = useState("");
   const [location, setLocation] = useState<"fridge" | "freezer">("fridge");
-  const [offset, setOffset] = useState(0);
+  const [at, setAt] = useState(() => new Date());
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (edit) {
+      const v = edit.amount_ml ?? 0;
+      setEntry(units === "oz" ? String(Math.round(mlToOz(v) * 100) / 100) : String(Math.round(v)));
+      setAt(new Date(edit.start_at));
+    } else {
       setEntry("");
       setLocation("fridge");
-      setOffset(0);
+      setAt(new Date());
     }
-  }, [open]);
+    setConfirmDelete(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, edit?.id]);
 
   const press = (k: string) => {
     setEntry((e) => {
@@ -36,12 +46,43 @@ export function PumpSheet({ open, onClose }: { open: boolean; onClose: () => voi
 
   const value = Number(entry || 0);
   const ml = units === "oz" ? ozToMl(value) : value;
-  const pumpedAt = () => new Date(Date.now() - offset * 60_000);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Log pump">
-      <div className="space-y-5 pt-2">
-        <div className="text-center">
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={edit ? "Edit pump" : "Log pump"}
+      footer={
+        <div className="space-y-2">
+          <Button
+            className="h-16 w-full text-lg"
+            disabled={ml <= 0}
+            onClick={() => {
+              if (edit) updatePump(edit.id, { amountMl: ml, startAt: at });
+              else logPump({ amountMl: ml, location, pumpedAt: at });
+              onClose();
+            }}
+          >
+            {edit ? "Save changes" : `Save · ${entry || 0} ${units} to ${location} at ${formatTime(at)}`}
+          </Button>
+          {edit && (
+            <Button
+              variant="danger"
+              className="h-12 w-full"
+              onClick={() => {
+                if (!confirmDelete) return setConfirmDelete(true);
+                deleteEvent(edit.id);
+                onClose();
+              }}
+            >
+              {confirmDelete ? "Tap again to delete" : "Delete pump"}
+            </Button>
+          )}
+        </div>
+      }
+    >
+      <div className="space-y-5">
+        <div className="rounded-3xl bg-card-2 py-3 text-center">
           <span className="tabular text-6xl font-semibold tracking-tight" style={{ fontFamily: "var(--font-rounded)" }}>
             {entry || "0"}
           </span>
@@ -49,47 +90,25 @@ export function PumpSheet({ open, onClose }: { open: boolean; onClose: () => voi
         </div>
         <div className="grid grid-cols-3 gap-2">
           {KEYS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => press(k)}
-              className="pressable h-14 rounded-2xl bg-card-2 text-2xl font-medium"
-            >
+            <button key={k} type="button" onClick={() => press(k)} className="pressable h-14 rounded-2xl bg-card-2 text-2xl font-medium" aria-label={k === "⌫" ? "Delete digit" : k}>
               {k}
             </button>
           ))}
         </div>
-        <Segmented
-          value={location}
-          onChange={setLocation}
-          options={[
-            { value: "fridge", label: "Fridge" },
-            { value: "freezer", label: "Freezer" },
-          ]}
-        />
-        <div className="flex items-center gap-2">
-          {[0, 15, 30, 60].map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setOffset(m)}
-              className={cx("pressable flex-1 rounded-2xl py-2.5 text-[15px] font-semibold", offset === m ? "bg-accent text-accent-ink" : "bg-card-2")}
-            >
-              {m === 0 ? "Now" : `−${m}m`}
-            </button>
-          ))}
-        </div>
-        <div className="-mt-3 text-center text-sm text-muted">Pumped at {formatTime(pumpedAt())}</div>
-        <Button
-          className="h-16 w-full text-lg"
-          disabled={ml <= 0}
-          onClick={() => {
-            logPump({ amountMl: ml, location, pumpedAt: pumpedAt() });
-            onClose();
-          }}
-        >
-          Save
-        </Button>
+        {!edit && (
+          <div className="space-y-2">
+            <div className="text-[13px] font-semibold uppercase tracking-wider text-muted">Store in</div>
+            <Segmented
+              value={location}
+              onChange={setLocation}
+              options={[
+                { value: "fridge", label: "Fridge" },
+                { value: "freezer", label: "Freezer" },
+              ]}
+            />
+          </div>
+        )}
+        {edit ? <DateTimeField value={at} onChange={setAt} label="Pumped at" /> : <TimePicker value={at} onChange={setAt} label="Pumped at" />}
       </div>
     </Sheet>
   );

@@ -129,11 +129,16 @@ export function Sheet({
   onClose,
   title,
   children,
+  footer,
+  closeLabel = "Cancel",
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
   children: ReactNode;
+  /** Pinned under the scrolling content: the primary action goes here. */
+  footer?: ReactNode;
+  closeLabel?: string;
 }) {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -151,8 +156,9 @@ export function Sheet({
   if (!mounted || (!open && !visible)) return null;
 
   const onDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
     startY.current = e.clientY;
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: React.PointerEvent) => {
     if (startY.current == null) return;
@@ -166,25 +172,37 @@ export function Sheet({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" onTransitionEnd={() => !open && setVisible(false)}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
       <div
-        className={cx("absolute inset-0 bg-black/30 transition-opacity duration-300", visible && open ? "opacity-100" : "opacity-0")}
+        className={cx("absolute inset-0 bg-black/35 transition-opacity duration-300", visible && open ? "opacity-100" : "opacity-0")}
         onClick={onClose}
       />
       <div
         role="dialog"
         aria-modal="true"
+        aria-label={title}
         className={cx(
-          "relative w-full max-w-xl rounded-t-[32px] bg-card px-5 pb-safe shadow-2xl md:rounded-[32px] md:pb-6",
+          "relative flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-[32px] bg-card shadow-2xl md:rounded-[32px]",
           startY.current == null && "transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
         )}
         style={{ transform: visible && open ? `translateY(${drag}px)` : "translateY(110%)" }}
       >
-        <div className="touch-none pt-2.5" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-          <div className="mx-auto h-1.5 w-10 rounded-full bg-line" style={{ background: "var(--muted)", opacity: 0.3 }} />
-          {title && <h2 className="pb-1 pt-4 text-xl font-semibold tracking-tight">{title}</h2>}
+        <div className="touch-none px-5 pt-2.5" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+          <div className="mx-auto h-1.5 w-10 rounded-full" style={{ background: "var(--muted)", opacity: 0.3 }} />
+          <div className="flex items-center justify-between gap-3 pb-2 pt-3">
+            <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              className="pressable rounded-full bg-card-2 px-4 py-2 text-[15px] font-semibold text-ink"
+            >
+              {closeLabel}
+            </button>
+          </div>
         </div>
-        <div className="max-h-[80dvh] overflow-y-auto pb-2 pt-2">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-1">{children}</div>
+        {footer && <div className="border-t border-line px-5 pt-3 pb-safe md:pb-5">{footer}</div>}
+        {!footer && <div className="pb-safe md:pb-2" />}
       </div>
     </div>,
     document.body,

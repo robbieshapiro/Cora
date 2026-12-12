@@ -1,8 +1,8 @@
 "use client";
 import type { Dashboard } from "@/lib/derive";
-import { formatClock } from "@/lib/time";
+import { formatClock, formatTime } from "@/lib/time";
 import { formatVolume, type Units } from "@/lib/units";
-import { useSheets } from "./Sheets";
+import { AdjustFeedButton, FeedNowButton } from "./LogButtons";
 import { cx } from "./ui";
 
 const STATE_TEXT = {
@@ -20,7 +20,6 @@ const STATE_RING = {
 } as const;
 
 export function NextFeedCard({ d, units, variant }: { d: Dashboard; units: Units; variant: "ipad" | "phone" }) {
-  const { open } = useSheets();
   const clock = d.dueAt ? formatClock(d.dueAt) : null;
   const st = d.status.state;
 
@@ -36,6 +35,7 @@ export function NextFeedCard({ d, units, variant }: { d: Dashboard; units: Units
         </div>
         <div className={cx("mt-2 text-xl font-semibold", STATE_TEXT[st])}>{d.status.label}</div>
         <div className="mt-1 text-[15px] text-muted">Target {formatVolume(targetOf(d), units)}</div>
+        <LastFed d={d} units={units} className="mt-3 border-t border-line pt-3 text-[15px]" />
       </section>
     );
   }
@@ -57,18 +57,28 @@ export function NextFeedCard({ d, units, variant }: { d: Dashboard; units: Units
         <div className="mt-3 text-3xl text-muted">
           Target <span className="font-semibold text-ink">{formatVolume(targetOf(d), units)}</span>
         </div>
+        <LastFed d={d} units={units} className="mt-3 text-2xl" />
       </div>
-      <button
-        type="button"
-        onClick={() => open("fed")}
-        className="pressable mt-6 h-36 w-full rounded-[32px] bg-accent text-6xl font-bold tracking-tight text-accent-ink shadow-card"
-      >
-        FED
-      </button>
+      <div className="mt-6 space-y-3">
+        <FeedNowButton className="w-full" />
+        <AdjustFeedButton className="h-14 w-full text-xl" />
+      </div>
     </section>
   );
 }
 
 function targetOf(d: Dashboard) {
   return d.suggestion?.fromMl ?? d.targetMl;
+}
+
+export function LastFed({ d, units, className }: { d: Dashboard; units: Units; className?: string }) {
+  const last = d.sessions[d.sessions.length - 1];
+  if (!last) return <div className={cx("text-muted", className)}>No feeds logged yet</div>;
+  return (
+    <div className={cx("text-muted", className)}>
+      Last fed <span className="font-semibold text-ink">{formatTime(last.start)}</span>
+      {" · "}
+      <span className="font-semibold text-ink">{last.hasVolume ? formatVolume(last.volumeMl, units) : "nursed"}</span>
+    </div>
+  );
 }
