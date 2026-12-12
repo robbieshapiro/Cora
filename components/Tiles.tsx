@@ -23,7 +23,7 @@ const SOURCE_LABEL: Record<string, string> = { breast_milk: "BM", formula: "F", 
 export function FeedsTile({ d, units, size }: { d: Dashboard; units: Units; size: "ipad" | "phone" }) {
   const pct = Math.min(100, (d.todayMl / d.dailyTargetMl) * 100 || 0);
   return (
-    <section className={cx("card", size === "ipad" ? "px-6 py-5" : "p-5")}>
+    <section className={cx("card", size === "ipad" ? "px-5 py-4" : "p-5")}>
       <TileHeader>Today&apos;s feeds</TileHeader>
       <div className="mt-2 flex items-baseline gap-2">
         <span className={cx("tabular font-semibold tracking-tight", size === "ipad" ? "text-4xl" : "text-3xl")}>
@@ -32,10 +32,10 @@ export function FeedsTile({ d, units, size }: { d: Dashboard; units: Units; size
         <span className="text-lg text-muted">/ {formatVolume(d.dailyTargetMl, units)}</span>
         <span className="ml-auto text-sm text-muted">{d.today.length} feeds</span>
       </div>
-      <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-card-2">
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-card-2">
         <div className="h-full rounded-full bg-accent transition-[width] duration-700" style={{ width: `${pct}%` }} />
       </div>
-      <ul className={cx("mt-3 space-y-0.5", size === "ipad" ? "text-lg" : "text-[15px]")}>
+      <ul className={cx("mt-2 space-y-0.5", size === "ipad" ? "text-base" : "text-[15px]")}>
         {d.lastThree.map((s) => {
           const sources = [...new Set(s.feeds.map((f) => f.feed_source ?? ""))];
           const label = sources.length > 1 ? "BM+F" : SOURCE_LABEL[sources[0]] ?? "";
@@ -55,8 +55,9 @@ export function FeedsTile({ d, units, size }: { d: Dashboard; units: Units; size
 
 export function DiaperTile({ d, size, now }: { d: Dashboard; size: "ipad" | "phone"; now: Date }) {
   const ipad = size === "ipad";
+  const lastDirty = d.lastDirty ? `Last dirty ${timeAgo(d.lastDirty.start_at, now)}` : "No dirty diapers yet";
   return (
-    <section className={cx("card", ipad ? "px-6 py-5" : "p-5")}>
+    <section className={cx("card", ipad ? "px-5 py-4" : "p-5")}>
       <TileHeader>Diapers today</TileHeader>
       <div className="mt-2 flex items-baseline gap-5">
         <span className={cx("tabular font-semibold", ipad ? "text-4xl" : "text-3xl")}>
@@ -65,11 +66,10 @@ export function DiaperTile({ d, size, now }: { d: Dashboard; size: "ipad" | "pho
         <span className={cx("tabular font-semibold", ipad ? "text-4xl" : "text-3xl")}>
           {d.dirty} <span className="text-base font-medium text-muted">dirty</span>
         </span>
+        {ipad && <span className="ml-auto text-right text-sm text-muted">{lastDirty}</span>}
       </div>
-      <div className="mt-1 text-[15px] text-muted">
-        {d.lastDirty ? `Last dirty ${timeAgo(d.lastDirty.start_at, now)}` : "No dirty diapers logged"}
-      </div>
-      {ipad && <DiaperButtons className="mt-3" btn="h-12 text-lg" />}
+      {!ipad && <div className="mt-1 text-[15px] text-muted">{lastDirty}</div>}
+      {ipad && <DiaperButtons className="mt-2" btn="h-11 text-lg" />}
     </section>
   );
 }
@@ -87,7 +87,7 @@ export function StashTile({ d, units, size, now }: { d: Dashboard; units: Units;
   const expiredMl = d.expired.reduce((a, b) => a + b.remaining_ml, 0);
 
   return (
-    <section className={cx("card", ipad ? "px-6 py-5" : "p-5")}>
+    <section className={cx("card", ipad ? "px-5 py-4" : "p-5")}>
       <div className="flex items-start gap-3">
       <Link href="/stash" className="block min-w-0 flex-1">
         <TileHeader right={<span className="pressable rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-strong">Open stash ›</span>}>Milk stash</TileHeader>
@@ -108,7 +108,7 @@ export function StashTile({ d, units, size, now }: { d: Dashboard; units: Units;
         <button
           type="button"
           onClick={() => open("pump")}
-          className="pressable mt-5 h-16 shrink-0 rounded-2xl bg-accent-soft px-5 text-lg font-semibold text-accent-strong"
+          className="pressable mt-4 h-14 shrink-0 rounded-2xl bg-accent-soft px-5 text-lg font-semibold text-accent-strong"
         >
           + Pump
         </button>
@@ -116,7 +116,7 @@ export function StashTile({ d, units, size, now }: { d: Dashboard; units: Units;
       </div>
 
       {firstSoon && (
-        <div className="mt-3 rounded-2xl bg-amber-soft px-3 py-2 text-[15px]">
+        <div className={cx("rounded-2xl bg-amber-soft px-3 py-2", ipad ? "mt-2 text-sm" : "mt-3 text-[15px]")}>
           <span className="font-semibold">Use first:</span> {formatVolume(firstSoon.remaining_ml, units)}{" "}
           {firstSoon.location === "thawed" ? "thawed" : "in fridge"} expires {formatRelativeDay(firstSoon.expires_at, now)}
           {d.soon.length > 1 && <span className="text-muted"> (+{d.soon.length - 1} more)</span>}

@@ -20,7 +20,7 @@ export function IpadDashboard({ d, units, now, shift, onClock }: { d: Dashboard;
           </div>
           <SuggestionBanner d={d} units={units} />
         </div>
-        <div className="-mr-2 flex min-h-0 flex-col gap-3 overflow-y-auto pb-1 pr-2">
+        <div className="-mr-2 flex min-h-0 flex-col gap-2.5 overflow-y-auto pb-1 pr-2">
           <FeedsTile d={d} units={units} size="ipad" />
           <DiaperTile d={d} size="ipad" now={now} />
           <StashTile d={d} units={units} size="ipad" now={now} />
